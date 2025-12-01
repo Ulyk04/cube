@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>3D куб — однотонный, drag rotate</title>
+<style>
+  :root{
+    --bg1:#071126;
+    --bg2:#081223;
+    --metal:#7fb3e6; /* однотонный цвет для всех граней */
+    --axis:#9fb0c8;
+  }
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial;background:linear-gradient(180deg,var(--bg1),var(--bg2));color:#e6eef8;display:flex;align-items:center;justify-content:center;}
+  .container{
+    width:760px; height:560px;
+    perspective:1200px;
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  /* Осьтер (артқа орналасады) */
+  .axes {
+    position:absolute;
+    width:100%; height:100%;
+    left:0; top:0;
+    pointer-events:none;
+    transform-style:preserve-3d;
+  }
+  .axis-line{
+    position:absolute;
+    left:50%; top:50%;
+    height:2px;
+    background: linear-gradient(90deg, rgba(255,255,255,0.06), rgba(255,255,255,0.18), rgba(255,255,255,0.06));
+    border-radius:2px;
+    transform-origin:center;
+    box-shadow: 0 2px 10px rgba(2,6,23,0.5);
+    filter:drop-shadow(0 2px 6px rgba(0,0,0,0.6));
+  }
+  .axis-x{
+    width:720px;
+    transform: translate(-50%,-50%) translateZ(-160px) rotateX(0deg) rotateZ(0deg);
+    opacity:0.95;
+  }
+  .axis-y{
+    width:720px;
+    transform: translate(-50%,-50%) translateZ(-160px) rotateX(90deg) rotateZ(0deg);
+    opacity:0.95;
+  }
+
+  /* Сахнадағы куб */
+  .stage {
+    width:420px; height:420px;
+    position:relative;
+    display:flex;align-items:center;justify-content:center;
+    transform-style:preserve-3d;
+  }
+
+  .box {
+    width:260px; height:260px;
+    transform-style:preserve-3d;
+    cursor:grab;
+    user-select:none;
+    transition: transform 0.02s linear;
+    z-index:5;
+  }
+  .box:active{ cursor:grabbing; }
+
+  /* Face — теперь все одинаковые, без текста */
+  .face{
+    position:absolute; left:0; top:0;
+    width:100%; height:100%;
+    border-radius:16px;
+    box-shadow: inset 0 2px 0 rgba(255,255,255,0.12), 0 18px 40px rgba(3,6,12,0.6);
+    border: 1px solid rgba(255,255,255,0.04);
+    backface-visibility:visible;
+    background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0)) , var(--metal);
+  }
+
+  .f1{ transform: translateZ(130px); }
+  .f2{ transform: rotateY(180deg) translateZ(130px); }
+  .f3{ transform: rotateY(90deg) translateZ(130px); }
+  .f4{ transform: rotateY(-90deg) translateZ(130px); }
+  .f5{ transform: rotateX(90deg) translateZ(130px); }
+  .f6{ transform: rotateX(-90deg) translateZ(130px); }
+
+  /* UI текстті алып тастадық — тек визуал элементтер қалады */
+  @media (max-width:760px){
+    .container{width:100%;height:100vh;}
+  }
+</style>
+</head>
+<body>
+  <div class="container" id="container">
+    <!-- Осьтер: артқа орналасады -->
+    <div class="axes" aria-hidden="true">
+      <div class="axis-line axis-x"></div>
+      <div class="axis-line axis-y"></div>
+    </div>
+
+    <div class="stage" id="stage">
+      <div id="box" class="box" tabindex="0" aria-label="3D object">
+        <div class="face f1"></div>
+        <div class="face f2"></div>
+        <div class="face f3"></div>
+        <div class="face f4"></div>
+        <div class="face f5"></div>
+        <div class="face f6"></div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Өте қарапайым drag контрол — мәтіндер жоқ */
+const box = document.getElementById('box');
+let isDown = false;
+let start = {x:0, y:0};
+let rotation = {x: -18, y: 30};
+let sensitivity = 0.32;
+
+function apply() {
+  const rx = Math.max(-90, Math.min(90, rotation.x));
+  const ry = ((rotation.y % 360) + 360) % 360;
+  box.style.transform = `rotateX(${rx}deg) rotateY(${ry}deg)`;
+}
+apply();
+
+box.addEventListener('pointerdown', (e)=>{
+  isDown = true;
+  start.x = e.clientX;
+  start.y = e.clientY;
+  box.setPointerCapture?.(e.pointerId);
+});
+
+window.addEventListener('pointermove', (e)=>{
+  if(!isDown) return;
+  const dx = e.clientX - start.x;
+  const dy = e.clientY - start.y;
+  rotation.y += dx * sensitivity;
+  rotation.x += dy * sensitivity;
+  start.x = e.clientX;
+  start.y = e.clientY;
+  apply();
+});
+
+window.addEventListener('pointerup', ()=>{ isDown = false; });
+
+// double tap / dblclick reset (немесе 'r' пернесі)
+let lastTap = 0;
+box.addEventListener('dblclick', reset);
+box.addEventListener('pointerup', (e)=>{
+  const now = Date.now();
+  if(now - lastTap < 300) reset();
+  lastTap = now;
+});
+function reset(){ rotation = {x: -18, y: 30}; apply(); }
+
+box.addEventListener('wheel', (e)=>{
+  e.preventDefault();
+  rotation.y += e.deltaY * 0.05;
+  apply();
+}, {passive:false});
+
+window.addEventListener('keydown', (e)=>{
+  const step = 6;
+  if(e.key === 'ArrowLeft') { rotation.y -= step; apply(); }
+  if(e.key === 'ArrowRight'){ rotation.y += step; apply(); }
+  if(e.key === 'ArrowUp'){ rotation.x -= step; apply(); }
+  if(e.key === 'ArrowDown'){ rotation.x += step; apply(); }
+  if(e.key === 'r') reset();
+});
+</script>
+</body>
+</html>
